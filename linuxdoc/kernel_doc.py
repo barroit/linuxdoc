@@ -994,7 +994,8 @@ class ReSTTranslator(TranslatorAPI):
         definition=None,  # ctx.definition
     ):
         self.parser.ctx.offset = self.parser.ctx.decl_offset
-        self.write_anchor(decl_name)
+        anchor = f"{decl_type}.{decl_name}"
+        self.write_anchor(anchor)
         self.write_header("%s %s" % (decl_type, decl_name), sec_level=2)
 
         if self.options.man_sect:
@@ -1013,7 +1014,7 @@ class ReSTTranslator(TranslatorAPI):
 
         # definition
 
-        self.write_anchor(decl_name + "." + Parser.section_def)
+        self.write_anchor(anchor + "." + Parser.section_def)
         self.write_header(Parser.section_def, sec_level=3)
         self.write("\n.. code-block:: c\n\n")
         self.write(self.INDENT, decl_type, " ", decl_name, " {\n")
@@ -1047,7 +1048,7 @@ class ReSTTranslator(TranslatorAPI):
 
         # member description
 
-        self.write_anchor(decl_name + "." + Parser.section_members)
+        self.write_anchor(anchor + "." + Parser.section_members)
         self.write_header(Parser.section_members, sec_level=3)
 
         for p_name in parameterlist:
@@ -1083,7 +1084,7 @@ class ReSTTranslator(TranslatorAPI):
         for header, content in sections.items():
             self.parser.ctx.offset = sections.offsets[header]
             self.write_section(
-                header, content, sec_level=3, ID=decl_name + "." + header
+                header, content, sec_level=3, ID=anchor + "." + header
             )
 
     def output_enum_decl(
@@ -1095,7 +1096,8 @@ class ReSTTranslator(TranslatorAPI):
         purpose=None,  # ctx.decl_purpose
     ):
         self.parser.ctx.offset = self.parser.ctx.decl_offset
-        self.write_anchor(enum)
+        anchor = f"enum.{enum}"
+        self.write_anchor(anchor)
         self.write_header("enum %s" % enum, sec_level=2)
 
         if self.options.man_sect:
@@ -1112,7 +1114,7 @@ class ReSTTranslator(TranslatorAPI):
 
         # definition
 
-        self.write_anchor(enum + "." + Parser.section_def)
+        self.write_anchor(anchor + "." + Parser.section_def)
         self.write_header(Parser.section_def, sec_level=3)
         self.write("\n.. code-block:: c\n\n")
         self.write(self.INDENT, "enum ", enum, " {")
@@ -1130,7 +1132,7 @@ class ReSTTranslator(TranslatorAPI):
 
         # constants description
 
-        self.write_anchor(enum + "." + Parser.section_constants)
+        self.write_anchor(anchor + "." + Parser.section_constants)
         self.write_header(Parser.section_constants, sec_level=3)
 
         for p_name in parameterlist:
@@ -1147,7 +1149,7 @@ class ReSTTranslator(TranslatorAPI):
         for header, content in sections.items():
             self.parser.ctx.offset = sections.offsets[header]
             self.write_section(
-                header, content or "???", sec_level=3, ID=enum + "." + header
+                header, content or "???", sec_level=3, ID=anchor + "." + header
             )
 
     def output_typedef_decl(
@@ -1743,9 +1745,17 @@ class Parser(SimpleLog):
     def output_decl(self, name, out_type, **kwargs):
         self.ctx.offset = self.ctx.decl_offset
 
-        if name in self.translator.dumped_names:
+        if out_type in ("struct_decl", "union_decl", "enum_decl"):
+            namespace = "tag"
+        elif out_type == "DOC":
+            namespace = "doc"
+        else:
+            namespace = "ordinary"
+
+        key = (namespace, name)
+        if key in self.translator.dumped_names:
             self.error("name '%s' used several times" % name)
-        self.translator.dumped_names.append(name)
+        self.translator.dumped_names.append(key)
 
         if isinstance(self.translator, NullTranslator):
             self.ctx.dump_storage.append(
